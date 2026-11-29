@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { closeSync, existsSync, mkdtempSync, openSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { desktopCommand, desktopEntries, onPath } from "./apps.ts";
 import { desktop, desktopEnv, followPrivateDesktop, onDesktop, sleep, startPrivateDesktop } from "./exec.ts";
 import { type Window, windows } from "./umbriel.ts";
 
@@ -33,8 +34,10 @@ const brief = ({ id, app_id, title }: Window) => ({ id, app_id, title });
  * a second instance) ends without one: then any new window is returned, with a
  * note, or the windows that are there.
  */
-export async function open(command: readonly string[], waitMs: number) {
-  if (command.length === 0) throw new Error("open needs a command: puck open CMD…");
+export async function open(cmd: readonly string[], waitMs: number) {
+  if (cmd.length === 0) throw new Error("open needs a command: puck open CMD…");
+  // `helium` is the browser's desktop id, not a program: run its app's command line instead.
+  const command = desktopCommand(cmd, desktopEntries(), onPath);
   const none = await startPrivateDesktop();
   if (none) throw new Error(`No private desktop here (${none}): \`puck open\` works in a T3 thread's shell or a warded worktree.`);
   followPrivateDesktop(true);

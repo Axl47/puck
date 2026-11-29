@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { accessSync, constants, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 
@@ -88,3 +88,35 @@ export const commandLine = (entry: DesktopEntry) =>
     .replace(/%%/g, "%")
     .replace(/\s+/g, " ")
     .trim();
+
+/**
+ * `puck open`'s CMD, with a first word that names an installed app rather than a
+ * program swapped for that app's command line (`helium URL` → `helium-browser URL`).
+ * Only an exact, case-insensitive desktop id or Name counts. CMD stays as it is when
+ * its first word is a path or a program on PATH, when no app or several match, or
+ * when the app's Exec line quotes anything, which splitting on spaces would break.
+ */
+export function desktopCommand(
+  command: readonly string[],
+  entries: readonly DesktopEntry[],
+  onPath: (program: string) => boolean,
+): readonly string[] {
+  const [first, ...args] = command;
+  if (!first || first.includes("/") || onPath(first)) return command;
+  const q = first.toLowerCase();
+  const [entry, ...more] = entries.filter((e) => e.id.toLowerCase() === q || e.name.toLowerCase() === q);
+  if (!entry || more.length > 0 || /["'\\]/.test(entry.exec)) return command;
+  return [...commandLine(entry).split(" "), ...args];
+}
+
+/** Whether `program` is an executable file in one of PATH's directories. */
+export function onPath(program: string): boolean {
+  return (process.env.PATH ?? "").split(":").some((dir) => {
+    try {
+      accessSync(join(dir || ".", program), constants.X_OK);
+      return statSync(join(dir || ".", program)).isFile();
+    } catch {
+      return false;
+    }
+  });
+}

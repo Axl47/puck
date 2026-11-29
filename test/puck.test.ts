@@ -5,7 +5,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { commandLine, parseDesktopEntry, resolveApp, windowHints } from "../src/apps.ts";
+import { commandLine, desktopCommand, parseDesktopEntry, resolveApp, windowHints } from "../src/apps.ts";
 import { pickWorkspace } from "../src/arrange.ts";
 import { captureDensity, grimScale } from "../src/capture.ts";
 import { chooseTextSource, parsePoint, parseRegion, processStartedAt } from "../src/inspect.ts";
@@ -155,6 +155,15 @@ describe("apps", () => {
     expect(resolveApp("foot", all).id).toBe("foot");
     expect(resolveApp("heli", all).id).toBe("helium");
     expect(() => resolveApp("e", all)).toThrow(/several apps/);
+  });
+
+  it("runs an app named by exact desktop id or Name when CMD isn't a program", () => {
+    const quoted = parseDesktopEntry("q", "[Desktop Entry]\nType=Application\nName=Q\nExec=sh -c \"q --x\"\n")!;
+    const none = () => false;
+    expect(desktopCommand(["Helium", "http://x"], all, none)).toEqual(["helium-browser", "http://x"]);
+    expect(desktopCommand(["helium", "http://x"], all, (p) => p === "helium")).toEqual(["helium", "http://x"]);
+    expect(desktopCommand(["heli"], all, none)).toEqual(["heli"]);
+    expect(desktopCommand(["q"], [quoted], none)).toEqual(["q"]);
   });
 });
 
