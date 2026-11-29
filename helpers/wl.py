@@ -399,7 +399,7 @@ def keys(wl, ops):
         elif op["op"] == "chord":
             mods, key = list(op["mods"]), op["key"]
             # With a command modifier a letter means its key, as on a keyboard: ctrl+T is ctrl+t, not ctrl+shift+t.
-            if len(key) == 1 and key.isalpha() and set(mods) - {"shift"}:
+            if len(key) == 1 and key.isascii() and key.isalpha() and set(mods) - {"shift"}:
                 key = key.lower()
             code, shift = kb.resolve(key)
             if shift and "shift" not in mods:
