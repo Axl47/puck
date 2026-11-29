@@ -14,7 +14,7 @@ import { parseHistory } from "../src/noctalia.ts";
 import { cleanForOcr, digitZeros, type Gray, parsePnm, toInk } from "../src/ocr.ts";
 import { NotShowing, dragOps, edgeRefusal, helperPath, inputRefusal, layoutBounds, moveOp, onScreen, windowAt, windowPoints } from "../src/pointer.ts";
 import { assertOutputs, assertUnrestricted } from "../src/scope.ts";
-import { chordArgs, keyTarget, overlayKeysRefusal } from "../src/keys.ts";
+import { chordOp, keyTarget, overlayKeysRefusal } from "../src/keys.ts";
 import { describeDesktop } from "../src/tools/observe.ts";
 import { type Layer, type Snapshot, parseOutputs, parseWindows, parseWorkspaces } from "../src/umbriel.ts";
 
@@ -184,17 +184,17 @@ describe("capture scale", () => {
   });
 });
 
-describe("chordArgs", () => {
-  it("wraps keys in their modifiers", () => {
-    expect(chordArgs("ctrl+shift+t")).toEqual(["-M", "ctrl", "-M", "shift", "-k", "t", "-m", "shift", "-m", "ctrl"]);
-    expect(chordArgs("enter")).toEqual(["-k", "Return"]);
-    expect(chordArgs("alt+f5")).toEqual(["-M", "alt", "-k", "F5", "-m", "alt"]);
-    expect(() => chordArgs("hyper+a")).toThrow(/Unknown modifier/);
+describe("chordOp", () => {
+  it("names the key and its modifiers", () => {
+    expect(chordOp("ctrl+shift+t")).toEqual({ op: "chord", mods: ["ctrl", "shift"], key: "t" });
+    expect(chordOp("enter")).toEqual({ op: "chord", mods: [], key: "Return" });
+    expect(chordOp("alt+f5")).toEqual({ op: "chord", mods: ["alt"], key: "F5" });
+    expect(() => chordOp("hyper+a")).toThrow(/Unknown modifier/);
   });
 
   it("refuses super chords, which are desktop shortcuts", () => {
-    expect(() => chordArgs("super+q")).toThrow(/desktop shortcut/);
-    expect(() => chordArgs("Super_L")).toThrow(/desktop shortcut/);
+    expect(() => chordOp("super+q")).toThrow(/desktop shortcut/);
+    expect(() => chordOp("Super_L")).toThrow(/desktop shortcut/);
   });
 });
 

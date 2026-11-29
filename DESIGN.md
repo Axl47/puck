@@ -32,10 +32,16 @@ desktop. It has two parts that share one repo:
   which is how "side by side, half each" is done in scrolling.
 - `umbriel output-create/-destroy <name>` makes a **virtual output**. That is a
   sandbox screen agents can use without touching my monitors (see Testing).
-- Input: Umbriel implements wlr virtual-keyboard and virtual-pointer. `wtype`
-  (installed) types and presses keys; pointer input goes through Puck's own
-  client (see Pointer). Absolute motion maps over the bounding box of all
-  outputs, even for a pointer bound to one output.
+- Input: Umbriel implements wlr virtual-keyboard and virtual-pointer. Puck's
+  own client (`helpers/wl.py`) drives both (see Pointer). Its keyboard uploads
+  a US layout and sends each character on its real key, with shift when it
+  needs it; characters the layout lacks go on F13-F24, rebound as needed.
+  `wtype` was used before and builds a keymap whose keycodes follow the order
+  characters first appear, from evdev 1 (Escape) up, so `#` could land on
+  Backspace's or Tab's code: Chromium's URL bar resolves punctuation by code
+  and deleted or skipped it, `shift+3` typed `3` (one level per key), and GTK 3
+  apps ignored its shortcuts. Absolute pointer motion maps over the bounding
+  box of all outputs, even for a pointer bound to one output.
 - The IPC has no cursor-position query and no process start time.
 
 ### Screen capture
@@ -253,13 +259,8 @@ setting, which left an agent on its own desktop able to look but not act.)
   show.
 - `press_keys` refuses super chords; they are compositor shortcuts (close
   window, lock, switch workspace), not app input.
-- Known limit, found by a live test (2026-11-20): on a private desktop, key
-  shortcuts sent with `wtype` don't act in a GTK 3 app (Evince ignored Escape
-  in its file chooser and ctrl+o), while typed text arrives there, and a GTK 4
-  dialog (zenity) and a terminal take both. Holding the key, and keeping
-  wtype's keyboard alive after it, changed nothing, so it isn't the timing
-  that the held keyboard fixed for text; the cause is open. The tool says so,
-  and clicking the control works.
+- Emoji typed into Chromium (Helium) are dropped: its key events carry one
+  UTF-16 unit. Terminals and GTK apps take them.
 - A picker overlay (slurp's `selection`) is sometimes exactly what an agent
   means to drive. `overlay: "<namespace>"` on `click`, `drag`, `scroll` and
   `press_keys` (`--overlay` on the CLI) allows input into that one namespace:
@@ -320,8 +321,9 @@ reason.
 
 ### Pointer
 
-`helpers/wl.py` is a stdlib-only Wayland client (Python because the position
-probe needs to pass a shared-memory fd, which Node can't):
+`helpers/wl.py` is a small Wayland client, the stdlib plus libxkbcommon for
+keysyms (Python because the position probe and the keymap need to pass an fd,
+which Node can't):
 
 - **Position**: maps a transparent overlay layer surface on every output for
   ~20 ms and reads the `wl_pointer.enter` Umbriel sends to the one under the
@@ -507,7 +509,7 @@ recorder can see an unchanged screen being captured again.
 Never recorded: text an agent types (`type_text` keeps only its length,
 `press_keys` keeps named keys and chords with a command modifier and counts
 every other key, a shifted character included, since either can be a password;
-neither tool's error message is kept, because a failed `wtype` names what it
+neither tool's error message is kept, because a failed keyboard helper names what it
 was typing; a `run`'s own record keeps only its steps' tool names and no error
 message, and each step that calls a tool leaves that tool's record), pixels, and anything captured from the screen (page,
 OCR or accessibility text, notification bodies). Recording never changes a
