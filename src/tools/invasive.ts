@@ -94,7 +94,7 @@ export const registerInvasive: Register = (server, session) => {
     {
       title: "Press keys",
       description:
-        "Press key chords in order, e.g. ['ctrl+l', 'Return'], into a window (focused first, then given back; the focused window if neither window_id nor overlay is given) or into a shell overlay that has the keyboard. Keys are XKB names (a, Return, Escape, F5); modifiers are ctrl, shift, alt, altgr. A key that needs shift (#, A) gets it, so shift+3 and # both type #.",
+        "Press key chords in order, e.g. ['ctrl+l', 'Return'], into a window (focused first, then given back; the focused window if neither window_id nor overlay is given) or into a shell overlay that has the keyboard. Keys are XKB names (a, Return, Escape, F5); modifiers are ctrl, shift, alt, altgr. A key that needs shift (#, A) gets it, so shift+3 and # both type #; with ctrl or alt a letter is just its key (ctrl+T is ctrl+t).",
       inputSchema: {
         window_id: z.string().optional(),
         overlay: overlayParam.describe(

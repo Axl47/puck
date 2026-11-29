@@ -297,6 +297,7 @@ class Keyboard:
         manager, _ = wl.bind("zwp_virtual_keyboard_manager_v1", 1)
         self.kb = wl.new()
         wl.send(manager, 0, ("o", seat), ("n", self.kb))  # create_virtual_keyboard
+        self.named = {keysym_named(name): code for name, code in NAMED_KEYS.items()}  # Page_Up is Prior
         self.spares = []  # keysyms bound to SPARE_CODES, in order
         self.upload()
 
@@ -346,14 +347,15 @@ class Keyboard:
 
     def resolve(self, key):
         """(evdev code, needs shift) for a character or keysym name."""
-        if key in NAMED_KEYS:
-            return NAMED_KEYS[key], False
-        char = key if len(key) == 1 else chr(xkb.xkb_keysym_to_utf32(keysym_named(key)) or 0)
-        if char in US_KEYS:
-            return US_KEYS[char]
         sym = keysym_named(key) if len(key) > 1 else xkb.xkb_utf32_to_keysym(ord(key))
         if not sym:
             raise SystemExit(f"no key types U+{ord(key):04X}")
+        if sym in self.named:
+            return self.named[sym], False
+        # A US key only when it sends this very keysym: KP_1 types "1" but isn't the top-row 1.
+        char = chr(xkb.xkb_keysym_to_utf32(sym))
+        if char in US_KEYS and xkb.xkb_utf32_to_keysym(ord(char)) == sym:
+            return US_KEYS[char]
         return self.code_for(sym), False
 
     def press(self, code, mods):
@@ -395,8 +397,11 @@ def keys(wl, ops):
                 code, shift = kb.resolve(TEXT_KEYS.get(char, char))
                 kb.press(code, ["shift"] if shift else [])
         elif op["op"] == "chord":
-            code, shift = kb.resolve(op["key"])
-            mods = list(op["mods"])
+            mods, key = list(op["mods"]), op["key"]
+            # With a command modifier a letter means its key, as on a keyboard: ctrl+T is ctrl+t, not ctrl+shift+t.
+            if len(key) == 1 and key.isalpha() and set(mods) - {"shift"}:
+                key = key.lower()
+            code, shift = kb.resolve(key)
             if shift and "shift" not in mods:
                 mods.insert(0, "shift")
             kb.press(code, mods)

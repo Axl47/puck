@@ -54,7 +54,8 @@ const sendKeys = (ops: KeyOp[]) => run("python3", [helperPath("wl.py"), "keys", 
 
 /**
  * The op for one chord like `ctrl+shift+t`, `Return` or `shift+3`. The key is a
- * character or an XKB keysym name; one that needs shift (`#`, `A`) gets it.
+ * character or an XKB keysym name; one that needs shift (`#`, `A`) gets it,
+ * unless ctrl or alt makes it a shortcut (`ctrl+T` is ctrl+t).
  */
 export function chordOp(chord: string): KeyOp {
   const parts = chord.split("+").map((p) => p.trim()).filter(Boolean);
