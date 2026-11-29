@@ -14,7 +14,7 @@ puck open ./build/my-app                    # or any command that opens a window
 puck open helium http://localhost:5173      # a page of a dev server the agent already runs
 ```
 
-`puck open CMD` is the one way to open something for a check. It starts the private desktop if needed, runs `CMD` on it detached, waits for the window that command opens (15 s, or `--wait SECONDS` first) and prints its id, app, title and geometry, with the command's pid and the file its output goes to. Two opens at once each get their own window: a window counts when it belongs to the command's own processes. The MCP tool `launch_app` does the same for an installed app.
+`puck open CMD` is the one way to open something for a check. It starts the private desktop if needed, runs `CMD` on it detached (its first word may also be an installed app's desktop id or name, as for `launch_app`), waits for the window that command opens (15 s, or `--wait SECONDS` first) and prints its id, app, title and geometry, with the command's pid and the file its output goes to. Two opens at once each get their own window: a window counts when it belongs to the command's own processes. The MCP tool `launch_app` does the same for an installed app.
 
 One case can still reach your screen: an app that keeps a single copy per user (Zed, an already running browser profile) hands a second launch to the copy that is running, and if that copy is on your screen, so is the new window. `puck open` then reports no window of its own and says so. An app started fresh on the private desktop stays there.
 
