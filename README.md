@@ -67,7 +67,7 @@ Screenshots are scaled to about 1,600 px on the long edge, so one costs an agent
 
 Puck is built for one desktop stack and talks to it directly:
 
-- [Umbriel](https://aur.archlinux.org/packages/umbriel-git), a Wayland compositor, with `grim` for screenshots and `wtype` for typing
+- [Umbriel](https://aur.archlinux.org/packages/umbriel-git), a Wayland compositor, with `grim` for screenshots
 - [Noctalia](https://aur.archlinux.org/packages/noctalia), a desktop shell, for the bar widget, notifications and shell settings
 - [Ward](https://github.com/Axl47/ward) for private desktops
 - Node 22+ and pnpm

@@ -1,4 +1,5 @@
 import { run } from "./exec.ts";
+import { helperPath } from "./pointer.ts";
 import { allowedOutputs, assertOutputs } from "./scope.ts";
 import {
   type Focus,
@@ -13,7 +14,7 @@ import {
   withFocus,
 } from "./umbriel.ts";
 
-// Key chords through wtype, into a window or into a shell overlay holding the keyboard.
+// Text and key chords through helpers/wl.py's virtual keyboard, into a window or into a shell overlay holding the keyboard.
 
 const MODIFIERS: Record<string, string> = {
   ctrl: "ctrl",
@@ -46,8 +47,16 @@ const KEY_ALIASES: Record<string, string> = {
   pagedown: "Next",
 };
 
-/** wtype arguments for one chord like `ctrl+shift+t` or `Return`. */
-export function chordArgs(chord: string): string[] {
+type KeyOp = { op: "type"; text: string } | { op: "chord"; mods: string[]; key: string };
+
+/** Sends ops through one virtual keyboard with a US layout (see helpers/wl.py). */
+const sendKeys = (ops: KeyOp[]) => run("python3", [helperPath("wl.py"), "keys", JSON.stringify(ops)], { timeoutMs: 30_000 });
+
+/**
+ * The op for one chord like `ctrl+shift+t`, `Return` or `shift+3`. The key is a
+ * character or an XKB keysym name; one that needs shift (`#`, `A`) gets it.
+ */
+export function chordOp(chord: string): KeyOp {
   const parts = chord.split("+").map((p) => p.trim()).filter(Boolean);
   const key = parts.pop();
   if (!key) throw new Error(`Empty key chord "${chord}".`);
@@ -63,7 +72,7 @@ export function chordArgs(chord: string): string[] {
     return m;
   });
   const keysym = KEY_ALIASES[key.toLowerCase()] ?? (/^f\d{1,2}$/i.test(key) ? key.toUpperCase() : key);
-  return [...mods.flatMap((m) => ["-M", m]), "-k", keysym, ...mods.toReversed().flatMap((m) => ["-m", m])];
+  return { op: "chord", mods, key: keysym };
 }
 
 /**
@@ -120,7 +129,7 @@ export function typeText(windowId: string, text: string) {
       const chars = Array.from(text);
       for (let i = 0; i < chars.length; i += TYPE_CHUNK) {
         if (i > 0) await check(`${i} characters`);
-        await run("wtype", ["--", chars.slice(i, i + TYPE_CHUNK).join("")], { timeoutMs: 30_000 });
+        await sendKeys([{ op: "type", text: chars.slice(i, i + TYPE_CHUNK).join("") }]);
       }
       await check(null);
       return { typed: chars.length };
@@ -146,13 +155,13 @@ export async function keyTarget(windowId: string | undefined, overlay: string | 
  * re-checking between chords that the overlay still has the keyboard.
  */
 export async function pressKeys(target: KeyTarget, keys: readonly string[]) {
-  const args = keys.map(chordArgs); // validate everything before sending anything
+  const ops = keys.map(chordOp); // validate everything before sending anything
   if ("overlay" in target) {
     return withDesktopLock(async () => {
-      for (const [i, a] of args.entries()) {
+      for (const [i, op] of ops.entries()) {
         const refusal = overlayKeysRefusal(await layers(), target.overlay, allowedOutputs());
         if (refusal) throw new Error(i ? `${refusal.replace(/; nothing was sent\.$/, "")}; stopped after ${keys.slice(0, i).join(", ")}.` : refusal);
-        await run("wtype", a);
+        await sendKeys([op]);
       }
       return { pressed: keys, into: target.overlay };
     });
@@ -160,9 +169,9 @@ export async function pressKeys(target: KeyTarget, keys: readonly string[]) {
   return withFocus(
     async (focus) => {
       const check = await focusForInput(focus, target.window);
-      for (const [i, a] of args.entries()) {
+      for (const [i, op] of ops.entries()) {
         if (i > 0) await check(keys.slice(0, i).join(", "));
-        await run("wtype", a);
+        await sendKeys([op]);
       }
       await check(null);
       return { pressed: keys };

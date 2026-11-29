@@ -72,7 +72,7 @@ const isNamedKey = (key: string) => {
   return mods.every((m) => COMMAND_MODIFIER.test(m) || /^shift$/i.test(m)) && mods.some((m) => COMMAND_MODIFIER.test(m)) && ([...last].length === 1 || NAMED_KEY.test(last));
 };
 
-/** Tools whose error messages can repeat what was typed (a failed `wtype` names its arguments); a run's repeats its steps'. */
+/** Tools whose error messages can repeat what was typed (a failed keyboard helper names its arguments); a run's repeats its steps'. */
 const TYPING_TOOLS = new Set(["type_text", "press_keys", "run"]);
 
 const RunArgs = z.looseObject({ steps: z.array(z.looseObject({ tool: z.string() })) });
