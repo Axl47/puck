@@ -1,11 +1,13 @@
 --!nonstrict
 -- Bar widget: one glyph + count per non-empty state, then today's spend.
 --   threads waiting on you · running threads · finished, unreviewed threads ·
---   open PRs (red when checks fail) · $ today
+--   open PRs (red when checks fail) · $ today · a flask while Sonnet is in a
+--   server-side experiment (red, crossed out, once it ends)
 -- Click opens the threads panel.
 
 local status = noctalia.state.get("status")
 local spend = noctalia.state.get("spend")
+local experiment = noctalia.state.get("experiment")
 
 local function count(list)
   return type(list) == "table" and #list or 0
@@ -69,10 +71,22 @@ local function render()
   if #items == 0 then
     table.insert(items, mark("puck.svg"))
   end
+  if #tips == 0 then
+    table.insert(tips, "No agents running")
+  end
+  if type(experiment) == "table" then
+    if experiment.active then
+      table.insert(items, ui.glyph({ name = "flask", size = 13, color = "on_surface_variant" }))
+      table.insert(tips, `Sonnet experiment: {experiment.key}`)
+    else
+      table.insert(items, ui.glyph({ name = "flask-off", size = 13, color = "error" }))
+      table.insert(tips, "Sonnet experiment ended")
+    end
+  end
 
   local container = barWidget.isVertical() and ui.column or ui.row
   barWidget.render(container({ gap = 8, align = "center" }, items))
-  barWidget.setTooltip(#tips > 0 and table.concat(tips, "\n") or "No agents running")
+  barWidget.setTooltip(table.concat(tips, "\n"))
 end
 
 noctalia.state.watch("status", function(value)
@@ -82,6 +96,11 @@ end)
 
 noctalia.state.watch("spend", function(value)
   spend = value
+  render()
+end)
+
+noctalia.state.watch("experiment", function(value)
+  experiment = value
   render()
 end)
 
