@@ -569,8 +569,11 @@ command isn't installed, so the Mac ignores it.
 One glyph and count per non-empty state: threads that need me (a pending
 approval or question, accent color, subagents included), running threads,
 finished threads I haven't reviewed (unsettled), open PRs (deduplicated; error
-color with the failing count when checks fail), and today's spend. The tooltip
-spells each out; clicking opens a panel listing the threads by section.
+color with the failing count when checks fail), today's spend, and a flask
+while Claude Code's Sonnet is in a server-side experiment on this account. The
+flask turns into a red crossed-out one if the experiment goes away while the bar
+runs. The tooltip spells each out; clicking opens a panel listing the threads by
+section.
 
 - **Service** (`service.luau`) polls
   `/api/orchestration/shell?omitIdleSubagents=1&omitOlderSettled=1` every 5 s
@@ -578,7 +581,10 @@ spells each out; clicking opens a panel listing the threads by section.
   `noctalia.state`, or an error state when T3 is unreachable, rejects the
   token, or doesn't answer within 30 s. Once a minute it runs `puck spend`,
   which makes one WebSocket call to `server.getUsageSummary`; a failure hides
-  the spend rather than leave a stale figure.
+  the spend rather than leave a stale figure. On the same beat it reads
+  `~/.claude.json`, where Claude Code caches server-sent settings per model: the
+  newest Sonnet entry carrying `atis` (with its `experimentKey`) is the
+  enrollment.
 - **Widget** and **panel** only render that state.
 
 The plugin is installed from a local path source (`noctalia msg plugins source
