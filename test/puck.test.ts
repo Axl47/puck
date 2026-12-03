@@ -12,7 +12,7 @@ import { chooseTextSource, parsePoint, parseRegion, processStartedAt } from "../
 import { extentOf, resolveRef, takeSnapshot } from "../src/layout.ts";
 import { parseHistory } from "../src/noctalia.ts";
 import { cleanForOcr, digitZeros, type Gray, parsePnm, toInk } from "../src/ocr.ts";
-import { NotShowing, dragOps, edgeRefusal, helperPath, inputRefusal, layoutBounds, moveOp, onScreen, windowAt, windowPoints } from "../src/pointer.ts";
+import { NotShowing, clickOps, dragOps, edgeRefusal, helperPath, inputRefusal, layoutBounds, moveOp, onScreen, windowAt, windowPoints } from "../src/pointer.ts";
 import { assertOutputs, assertUnrestricted } from "../src/scope.ts";
 import { chordOp, keyTarget, overlayKeysRefusal } from "../src/keys.ts";
 import { describeDesktop } from "../src/tools/observe.ts";
@@ -270,6 +270,10 @@ describe("pointer geometry", () => {
       [250, 400],
       [300, 500],
     ]);
+  });
+
+  it("holds each click between press and release", () => {
+    expect(clickOps("left", 2).map((o) => o.op)).toEqual(["button", "sleep", "button", "sleep", "button", "sleep", "button"]);
   });
 });
 

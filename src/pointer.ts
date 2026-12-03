@@ -161,13 +161,24 @@ export function dragOps(outs: readonly Output[], from: Point, to: Point, button:
   ];
 }
 
+/** Clicks held as long as a real one: an app that polls input once a frame misses a press released in the same frame. */
 export function clickOps(button: Button, count: number): PointerOp[] {
   return Array.from({ length: count }, (_, i) => [
     ...(i > 0 ? [{ op: "sleep", ms: 60 } as const] : []),
     { op: "button", button, state: "press" } as const,
+    { op: "sleep", ms: 50 } as const,
     { op: "button", button, state: "release" } as const,
   ]).flat();
 }
+
+/**
+ * How long the app gets to take in the input before Puck moves the pointer
+ * again (focus restore warps it to a window's center). An app that reads the
+ * pointer once a frame would otherwise see a release and the warp in one frame,
+ * and act on the warped position: an egui slider seeks to it. An egui app
+ * seeking on a fresh window needed 100-150 ms.
+ */
+const SETTLE_MS = 200;
 
 const ProbeSchema = z.object({ output: z.string(), x: z.number(), y: z.number() });
 
@@ -242,9 +253,9 @@ export function inputRefusal(all: readonly Layer[], overlay: string | undefined,
 
 /**
  * Runs pointer input at `at` (the current position when null), then puts the
- * user's focus and the pointer back. Holds the desktop lock with
- * focus-follows-mouse paused, refuses while a shell panel is open (it would take
- * the input) unless it's the `overlay` the caller names, refuses input on the
+ * user's focus back, and on the live session the pointer too. Holds the
+ * desktop lock with focus-follows-mouse paused, refuses while a shell panel is
+ * open (it would take the input) unless it's the `overlay` the caller names, refuses input on the
  * strip of a window peeking in at the edge (edgeRefusal), and checks the pointer
  * landed before pressing anything, so a user moving the mouse stops it.
  * PUCK_OUTPUTS must allow every point the input reaches, a drag's glide
@@ -308,7 +319,7 @@ export async function pointerInput(
         focus.abandon(); // nothing was done
         throw err;
       }
-      home = start;
+      if (desktop() !== "private") home = start; // a private desktop has no user's cursor to put back
       await pointerAct([moveOp(outs, target)]);
       // Once more, late: a window that opens meanwhile shifts the others. Its refusal waits
       // for the pointer check, then takes the usual way out, which puts the pointer back.
@@ -329,6 +340,7 @@ export async function pointerInput(
       }
       if (moved) throw moved;
       await pointerAct(ops);
+      await sleep(SETTLE_MS);
       if (opts.overlay && !(await overlayClosed(opts.overlay))) focus.leave(); // it still has the keyboard
       await focus.settle(); // a click focuses what it hit; withFocus then hands focus back
       return { at: target };
