@@ -337,13 +337,14 @@ calls while a shell panel holds the keyboard (it would take the input), unless
 it's the overlay the call names. Then,
 inside `withFocus` (desktop lock, focus-follows-mouse paused), they move to the
 target, check the pointer landed on exactly that pixel (a mismatch means the
-user is moving the mouse, so nothing is pressed), act, hand focus back and
+user is moving the mouse, so nothing is pressed), act, wait 200 ms for apps
+that read the pointer once a frame, hand focus back and, on the live session,
 return the pointer to where it was, still under the lock (unless the user
 took over focus meanwhile). Input into an overlay usually closes it, and
 Umbriel then focuses the window under the pointer; so Puck waits up to a second
 for the overlay to unmap and then hands focus back as usual. If it stays open,
-it keeps the keyboard and focus is left alone; the pointer goes back either
-way. `pointer_move` takes
+it keeps the keyboard and focus is left alone; on the live session the
+pointer goes back either way. `pointer_move` takes
 the lock, moves, and leaves the pointer there. Position probes take the lock
 too, so a probe's overlay can't catch another Puck's click.
 

@@ -262,8 +262,8 @@ export function inputRefusal(all: readonly Layer[], overlay: string | undefined,
  * included. Input into an overlay usually closes it (a picker returns its
  * pick), and the compositor then focuses whatever is under the pointer, so
  * once it has closed the user's focus is put back as usual; while it stays
- * open it keeps the keyboard and focus is left alone. The pointer goes back
- * either way.
+ * open it keeps the keyboard and focus is left alone. On the live session the
+ * pointer goes back either way.
  */
 export async function pointerInput(
   at: Point | null,
@@ -340,9 +340,9 @@ export async function pointerInput(
       }
       if (moved) throw moved;
       await pointerAct(ops);
-      await sleep(SETTLE_MS);
       if (opts.overlay && !(await overlayClosed(opts.overlay))) focus.leave(); // it still has the keyboard
       await focus.settle(); // a click focuses what it hit; withFocus then hands focus back
+      await sleep(SETTLE_MS); // after settle, so a user's focus change meanwhile counts as taking over
       return { at: target };
     },
     {

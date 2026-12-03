@@ -273,7 +273,10 @@ describe("pointer geometry", () => {
   });
 
   it("holds each click between press and release", () => {
-    expect(clickOps("left", 2).map((o) => o.op)).toEqual(["button", "sleep", "button", "sleep", "button", "sleep", "button"]);
+    const press = { op: "button", button: "left", state: "press" };
+    const release = { op: "button", button: "left", state: "release" };
+    const hold = { op: "sleep", ms: 50 };
+    expect(clickOps("left", 2)).toEqual([press, hold, release, { op: "sleep", ms: 60 }, press, hold, release]);
   });
 });
 
