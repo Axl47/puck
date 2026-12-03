@@ -118,7 +118,7 @@ export const registerInvasive: Register = (server, session) => {
     .string()
     .optional()
     .describe("Count the coordinates from this window's top-left corner instead of globally. On a private desktop those are the pixels of a screenshot of the window, and a window that isn't showing is focused first; where a screenshot was scaled (the sizes it returns differ), convert to the window's logical size first.");
-  const pointerNote = " Coordinates are logical pixels: global, as desktop_state reports them, or with window_id from that window's top-left corner. Afterwards the pointer and the user's focus go back where they were.";
+  const pointerNote = " Coordinates are logical pixels: global, as desktop_state reports them, or with window_id from that window's top-left corner. Afterwards focus goes back where it was, and on the live session the pointer too.";
 
   server.registerTool(
     "pointer_move",

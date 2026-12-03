@@ -32,7 +32,7 @@ const usage = `Usage: puck <command>
   pointer click [X,Y] [--window ID] [--button left|right|middle] [--count N] [--overlay NS]
   pointer drag X,Y X,Y [--window ID] [--button …] [--overlay NS]
   pointer scroll [X,Y] [--window ID] [--dx N] [--dy N] [--overlay NS]   (wheel steps; --dy=-3 scrolls up)
-                   Pointer input; click, drag and scroll put the pointer and focus back
+                   Pointer input; click, drag and scroll put focus back, and on the live session the pointer
   keys [--window ID | --overlay NS] CHORD…
                    Press key chords, e.g. ctrl+l Return, into a window (default: the focused one) or an overlay. Keys are
                    XKB names (a, Return, Escape, F5); modifiers are ctrl, shift, alt, altgr
