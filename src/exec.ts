@@ -219,7 +219,7 @@ for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) process.once(sign
 
 function exec(cmd: string, args: readonly string[], timeoutMs: number, maxBuffer: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const child = execFile(cmd, args, { env: desktopEnv(), timeout: timeoutMs, maxBuffer, encoding: "buffer" }, (err, stdout, stderr) => {
+    const child = execFile(cmd, args, { env: desktopEnv(), timeout: timeoutMs, killSignal: "SIGKILL", maxBuffer, encoding: "buffer" }, (err, stdout, stderr) => {
       children.delete(child);
       if (!err) return resolve(stdout);
       const command = [cmd, ...args].join(" ");

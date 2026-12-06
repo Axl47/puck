@@ -6,18 +6,23 @@ import { runBinary } from "../src/exec.ts";
 
 process.env.WAYLAND_DISPLAY ??= "wayland-test"; // desktopEnv() needs a display name, never a real one here
 
-const alive = (pid: number) => {
+/** Running, not gone or a zombie waiting to be reaped. */
+const running = (pid: number) => {
   try {
-    process.kill(pid, 0);
-    return true;
+    return !/^\d+ \(.*\) [ZX]/.test(readFileSync(`/proc/${pid}/stat`, "utf8"));
   } catch {
     return false;
   }
 };
 
+async function until(check: () => boolean, ms = 2000): Promise<boolean> {
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 20))) if (check()) return true;
+  return check();
+}
+
 describe("helpers Puck runs", () => {
-  it("time out with an error that says so", async () => {
-    await expect(runBinary("sleep", ["30"], { timeoutMs: 200 })).rejects.toThrow("sleep timed out after 0.2 s");
+  it("are killed at their timeout, even if they ignore SIGTERM", async () => {
+    await expect(runBinary("sh", ["-c", "trap '' TERM; sleep 30"], { timeoutMs: 200 })).rejects.toThrow("sh timed out after 0.2 s");
   });
 
   it("die with Puck when something SIGTERMs it mid-run", async () => {
@@ -25,20 +30,18 @@ describe("helpers Puck runs", () => {
     const exec = fileURLToPath(new URL("../src/exec.ts", import.meta.url));
     const script = `const { runBinary } = await import(${JSON.stringify(exec)}); const p = runBinary("sleep", ["30"]); console.log("ready"); await p;`;
     const puck = spawn(process.execPath, ["--input-type=module", "-e", script], { stdio: ["ignore", "pipe", "inherit"] });
-    await new Promise((r) => puck.stdout.once("data", r));
-    const helper = await waitForChild(puck.pid!);
-    puck.kill("SIGTERM");
-    await new Promise((r) => puck.once("exit", r));
-    expect(alive(helper)).toBe(false);
+    let helper = 0;
+    try {
+      await new Promise((resolve, reject) => {
+        puck.stdout.once("data", resolve);
+        puck.once("exit", (code) => reject(new Error(`Puck exited (${code}) before running its helper`)));
+      });
+      expect(await until(() => (helper = Number(readFileSync(`/proc/${puck.pid}/task/${puck.pid}/children`, "utf8").split(" ")[0])) > 0)).toBe(true);
+      puck.kill("SIGTERM");
+      expect(await until(() => !running(helper))).toBe(true);
+    } finally {
+      puck.kill("SIGKILL");
+      if (helper && running(helper)) process.kill(helper, "SIGKILL");
+    }
   });
 });
-
-/** The pid of `parent`'s first child, from /proc. */
-async function waitForChild(parent: number): Promise<number> {
-  for (let i = 0; i < 50; i++) {
-    const kids = readFileSync(`/proc/${parent}/task/${parent}/children`, "utf8").trim();
-    if (kids) return Number(kids.split(" ")[0]);
-    await new Promise((r) => setTimeout(r, 20));
-  }
-  throw new Error("no helper started");
-}
