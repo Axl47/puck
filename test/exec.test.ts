@@ -22,14 +22,14 @@ async function until(check: () => boolean, ms = 2000): Promise<boolean> {
 
 describe("helpers Puck runs", () => {
   it("are killed at their timeout, even if they ignore SIGTERM", async () => {
-    await expect(runBinary("sh", ["-c", "trap '' TERM; sleep 30"], { timeoutMs: 200 })).rejects.toThrow("sh timed out after 0.2 s");
+    await expect(runBinary("sh", ["-c", "trap '' TERM; exec sleep 30"], { timeoutMs: 200 })).rejects.toThrow("sh timed out after 0.2 s");
   });
 
   it("die with Puck when something SIGTERMs it mid-run", async () => {
     // A Puck stuck on a helper that never returns, as with grim on a window the compositor never captures.
     const exec = fileURLToPath(new URL("../src/exec.ts", import.meta.url));
     const script = `const { runBinary } = await import(${JSON.stringify(exec)}); const p = runBinary("sleep", ["30"]); console.log("ready"); await p;`;
-    const puck = spawn(process.execPath, ["--input-type=module", "-e", script], { stdio: ["ignore", "pipe", "inherit"] });
+    const puck = spawn(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", script], { stdio: ["ignore", "pipe", "inherit"] });
     let helper = 0;
     try {
       await new Promise((resolve, reject) => {
