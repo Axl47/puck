@@ -188,7 +188,6 @@ let pausedOn: ReturnType<typeof desktopEnv> | undefined;
 process.once("exit", () => {
   if (pausedOn) resumeFollowsMouse(pausedOn);
 });
-for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) process.once(signal, () => process.exit(1));
 
 /** Focus control handed to an action running inside withFocus. */
 export type Focus = {

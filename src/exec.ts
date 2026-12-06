@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { execFile } from "node:child_process";
+import { type ChildProcess, execFile } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { isAbsolute, join } from "node:path";
@@ -198,49 +198,44 @@ export const desktop = (): Desktop => chosen.getStore()?.desktop ?? "live";
 export const desktopEnv = (): DesktopEnv => chosen.getStore()?.env ?? liveEnv();
 
 export class CommandError extends Error {
-  constructor(
-    readonly command: string,
-    readonly stderr: string,
-  ) {
+  readonly command: string;
+  readonly stderr: string;
+  constructor(command: string, stderr: string) {
     super(stderr.trim() || `${command} failed`);
+    this.command = command;
+    this.stderr = stderr;
   }
 }
 
 type RunOptions = { timeoutMs?: number };
 
-/** Runs a desktop CLI and returns stdout as text. Throws CommandError with the tool's stderr. */
-export function run(cmd: string, args: readonly string[], opts: RunOptions = {}): Promise<string> {
+/** Helpers still running. execFile times a helper out only while Puck lives, so Puck kills what is left when it exits. */
+const children = new Set<ChildProcess>();
+process.once("exit", () => {
+  for (const child of children) child.kill("SIGKILL");
+});
+// Signals end Puck through "exit", so the handlers above (and umbriel.ts's) run.
+for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) process.once(signal, () => process.exit(1));
+
+function exec(cmd: string, args: readonly string[], timeoutMs: number, maxBuffer: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    execFile(
-      cmd,
-      args,
-      { env: desktopEnv(), timeout: opts.timeoutMs ?? 10_000, maxBuffer: 16 * 1024 * 1024 },
-      (err, stdout, stderr) => {
-        if (err) reject(new CommandError([cmd, ...args].join(" "), stderr || err.message));
-        else resolve(stdout);
-      },
-    );
+    const child = execFile(cmd, args, { env: desktopEnv(), timeout: timeoutMs, killSignal: "SIGKILL", maxBuffer, encoding: "buffer" }, (err, stdout, stderr) => {
+      children.delete(child);
+      if (!err) return resolve(stdout);
+      const command = [cmd, ...args].join(" ");
+      if (err.killed && err.code == null) reject(new CommandError(command, `${cmd} timed out after ${timeoutMs / 1000} s`));
+      else reject(new CommandError(command, stderr.toString() || err.message));
+    });
+    children.add(child);
   });
 }
 
+/** Runs a desktop CLI and returns stdout as text. Throws CommandError with the tool's stderr. */
+export const run = (cmd: string, args: readonly string[], opts: RunOptions = {}) =>
+  exec(cmd, args, opts.timeoutMs ?? 10_000, 16 * 1024 * 1024).then(String);
+
 /** Like run, but returns stdout as raw bytes (screenshots). */
-export function runBinary(cmd: string, args: readonly string[], opts: RunOptions = {}): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    execFile(
-      cmd,
-      args,
-      {
-        env: desktopEnv(),
-        timeout: opts.timeoutMs ?? 15_000,
-        maxBuffer: 64 * 1024 * 1024,
-        encoding: "buffer",
-      },
-      (err, stdout, stderr) => {
-        if (err) reject(new CommandError([cmd, ...args].join(" "), stderr.toString() || err.message));
-        else resolve(stdout);
-      },
-    );
-  });
-}
+export const runBinary = (cmd: string, args: readonly string[], opts: RunOptions = {}) =>
+  exec(cmd, args, opts.timeoutMs ?? 15_000, 64 * 1024 * 1024);
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
