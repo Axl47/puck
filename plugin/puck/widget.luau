@@ -1,13 +1,14 @@
 --!nonstrict
 -- Bar widget: one glyph + count per non-empty state, then today's spend.
 --   threads waiting on you · running threads · finished, unreviewed threads ·
---   open PRs (red when checks fail) · $ today · a flask while Sonnet is in a
---   server-side experiment (red, crossed out, once it ends)
+--   open PRs (red when checks fail) · $ today · a flask while Sonnet, Opus or Haiku
+--   is in a server-side experiment (red, crossed out, once they all end)
 -- Click opens the threads panel.
 
 local status = noctalia.state.get("status")
 local spend = noctalia.state.get("spend")
 local experiment = noctalia.state.get("experiment")
+local EXPERIMENT_FAMILIES = { "Sonnet", "Opus", "Haiku" }
 
 local function count(list)
   return type(list) == "table" and #list or 0
@@ -75,12 +76,26 @@ local function render()
     table.insert(tips, "No agents running")
   end
   if type(experiment) == "table" then
-    if experiment.active then
-      table.insert(items, ui.glyph({ name = "flask", size = 13, color = "on_surface_variant" }))
-      table.insert(tips, `Sonnet experiment: {experiment.key}`)
-    else
-      table.insert(items, ui.glyph({ name = "flask-off", size = 13, color = "error" }))
-      table.insert(tips, "Sonnet experiment ended")
+    local seen, active = false, false
+    for _, name in ipairs(EXPERIMENT_FAMILIES) do
+      local entry = experiment[name]
+      if type(entry) == "table" then
+        seen = true
+        if entry.active then
+          active = true
+          table.insert(tips, `{name} experiment`)
+          if type(entry.extras) == "table" and #entry.extras > 0 then
+            for _, line in ipairs(entry.extras) do table.insert(tips, "  " .. line) end
+          else
+            table.insert(tips, "  no extra settings")
+          end
+        else
+          table.insert(tips, `{name} experiment ended`)
+        end
+      end
+    end
+    if seen then
+      table.insert(items, ui.glyph({ name = active and "flask" or "flask-off", size = 13, color = active and "on_surface_variant" or "error" }))
     end
   end
 
